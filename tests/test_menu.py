@@ -49,12 +49,17 @@ def test_documentos(tmp_path):
                                                     "descripcion": "res, cerdo y pechuga"}]}],
         "especiales": [{"nombre": "Bandeja paisa", "descripcion": "", "precio": 25000}],
         "entradas": ["Sancocho de pescado"],
+        "principios": ["Lentejas"],
         "acompanamientos": ["Arroz", "Maduro", "Ensalada"],
     }
     docx = generar_docx(menu, AJUSTES_DEFAULT, tmp_path / "m.docx")
     texto = "\n".join(p.text for p in Document(docx).paragraphs)
-    for esperado in ["MENÚ $13.000", "GULASH DE RES", "(res, cerdo y pechuga)", "BANDEJA PAISA  $25.000",
-                     "ARROZ, MADURO Y ENSALADA.", "$1.500", "PEDIDOS WHATSAPP 311 275 67 75"]:
-        assert esperado in texto
+    esperado = ["GLOTÓN D.C.", "RESTAURANTE", "HOY BANDEJA PAISA", "$25.000", "MENÚ",
+                "ENTRADAS", "- SANCOCHO DE PESCADO", "PRINCIPIOS", "- LENTEJAS",
+                "MENÚ $13.000", "GULASH DE RES", "MENÚ $17.000", "PARRILLADA TRES CARNES",
+                "(res, cerdo y pechuga)", "ACOMPAÑAMIENTOS", "ARROZ, MADURO Y ENSALADA.",
+                "PARA LLEVAR O DOMICILIO $1.500 ADICIONAL", "PAGOS NEQUI-DAVIPLATA 3144235079",
+                "CALLE 70ª # 86ª - 18", "PEDIDOS WHATSAPP 311 275 67 75"]
+    assert texto.split("\n") == esperado
     pdf = dibujar_pdf(menu, AJUSTES_DEFAULT, tmp_path / "m.pdf")
     assert pdf.read_bytes().startswith(b"%PDF")

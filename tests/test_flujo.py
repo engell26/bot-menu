@@ -15,16 +15,16 @@ def test_armar_menu_completo(sesion):
     assert "MENÚ $13.000" in s.ultimo and "1 de 3" in s.ultimo
 
     # $13.000: gulash + un almuerzo nuevo creado en el momento
-    s.tocar(s.boton("Gulash de res"))
+    s.tocar(s.boton("Carne asada"))
     s.tocar(s.boton("Almuerzo nuevo")).escribir("Pollo sudado")
     s.tocar("txt:omitir")
-    assert "Elegidos: Gulash de res, Pollo sudado" in s.ultimo
+    assert "Elegidos: Carne asada, Pollo sudado" in s.ultimo
 
     # $15.000: churrasco; luego se mueve el gulash a este precio
     s.tocar(s.boton("Siguiente"))
     s.tocar(s.boton("Churrasco"))
-    s.tocar(s.boton("Gulash de res"))
-    assert "Elegidos: Churrasco, Gulash de res" in s.ultimo
+    s.tocar(s.boton("Carne asada"))
+    assert "Elegidos: Churrasco, Carne asada" in s.ultimo
 
     # $17.000: parrillada
     s.tocar(s.boton("Siguiente"))
@@ -36,17 +36,23 @@ def test_armar_menu_completo(sesion):
     s.tocar(s.boton("Bandeja paisa")).escribir("25")
     assert "✅ Bandeja paisa · $25.000" in s.botones
 
-    # Entradas y acompañamientos: vienen todos marcados; se quita uno
+    # Entradas y principios empiezan vacíos; acompañamientos vienen marcados
     s.tocar(s.boton("Siguiente"))
-    assert "Entradas" in s.ultimo
+    assert "Entradas" in s.ultimo and "Elegidos" not in s.ultimo
+    s.tocar(s.boton("Sopa de ajiaco"))
     s.tocar(s.boton("Siguiente"))
-    s.tocar(s.boton("Pimentón"))
+    assert "Principios" in s.ultimo
+    s.tocar(s.boton("Lentejas"))
+    s.tocar(s.boton("Siguiente"))
+    assert "Elegidos: Arroz, Papa, Maduro, Ensalada" in s.ultimo
+    s.tocar(s.boton("Maduro"))
     s.tocar(s.boton("Siguiente"))
     resumen = s.ultimo
     assert "MENÚ $13.000\n  • Pollo sudado" in resumen
-    assert "Gulash de res" in resumen.split("MENÚ $15.000")[1]
-    assert "Bandeja paisa — $25.000" in resumen
-    assert "Pimentón" not in resumen
+    assert "Carne asada" in resumen.split("MENÚ $15.000")[1]
+    assert "HOY Bandeja paisa — $25.000" in resumen
+    assert "PRINCIPIOS\n  • Lentejas" in resumen
+    assert "Arroz, Papa y Ensalada" in resumen
 
     s.tocar("w:gen")
     assert any(d.endswith(".pdf") for d in s.chat.documentos)
@@ -72,10 +78,11 @@ def test_siguiente_menu_propone_lo_de_ayer(sesion):
                        "especiales": [], "entradas": ["Arroz con leche"], "acompanamientos": ["Arroz"]})
     s = sesion.tocar("w")
     s.tocar(s.boton("Hoy"))
-    assert "$12.000" in s.ultimo or "$12.000" in str(s.botones)
+    s.tocar(s.boton("desde cero"))
+    assert "✅ $12.000" in s.botones
     s.tocar("w:pok")
-    s.tocar("w:l:ent")
-    assert "Elegidos: Arroz con leche" in s.ultimo
+    s.tocar("w:l:aco")
+    assert "Elegidos: Arroz" in s.ultimo
 
 
 def test_texto_invalido_sigue_esperando(sesion):
@@ -98,7 +105,7 @@ def test_catalogo_crud(sesion):
     assert "eliminado" in s.ultimo
 
     # duplicado rechazado
-    s.tocar("cat:l:ent").tocar("cat:n:ent").escribir("sancocho de PESCADO")
+    s.tocar("cat:l:ent").tocar("cat:n:ent").escribir("sopa de AJIACO")
     assert "Ya existe" in s.ultimo
 
 
@@ -114,3 +121,33 @@ def test_cancelar_texto_vuelve(sesion):
     assert "espera" in s.context.user_data
     s.tocar("txt:cancelar")
     assert "espera" not in s.context.user_data and "Almuerzos" in s.ultimo
+
+
+def test_copiar_menu_anterior(sesion):
+    from datetime import date, timedelta
+    from storage import historial
+    h = hoy()
+    # último sábado y último lunes antes de hoy
+    sabado = h - timedelta(days=(h.weekday() - 5) % 7 or 7)
+    lunes = h - timedelta(days=(h.weekday() - 0) % 7 or 7)
+    historial.guardar({"fecha": sabado.isoformat(),
+                       "secciones": [{"precio": 27000, "platos": [{"nombre": "Churrasco", "descripcion": ""}]}],
+                       "especiales": [{"nombre": "Parrillada Glotón", "descripcion": "", "precio": 27000}],
+                       "entradas": ["Sopa de pasta"], "principios": [], "acompanamientos": ["Arroz", "Plátano"]})
+    historial.guardar({"fecha": lunes.isoformat(),
+                       "secciones": [{"precio": 14000, "platos": [{"nombre": "Carne asada", "descripcion": ""}]}],
+                       "especiales": [], "entradas": ["Crema de apio"], "principios": ["Lentejas"],
+                       "acompanamientos": ["Arroz"]})
+    s = sesion.tocar("w").tocar(f"w:f:{h.isoformat()}")
+    assert "partir de un menú anterior" in s.ultimo
+    finde = h.weekday() >= 5
+    s.tocar(s.boton("fin de semana" if finde else "entre semana"))
+    menu = s.context.user_data["wiz"]["menu"]
+    assert menu["entradas"] == [] and menu["principios"] == []
+    if finde:
+        assert menu["especiales"][0]["nombre"] == "Parrillada Glotón"
+    else:
+        assert menu["secciones"][0]["platos"][0]["nombre"] == "Carne asada"
+    s.tocar(s.boton("Elegir entradas"))
+    assert "Entradas" in s.ultimo
+    assert date.fromisoformat(menu["fecha"]) == h

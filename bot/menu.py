@@ -8,8 +8,9 @@ Un menú es un dict serializable a JSON:
       "secciones": [                       # una por precio del día
         {"precio": 13000, "platos": [{"nombre": "...", "descripcion": "..."}]},
       ],
-      "especiales": [{"nombre": "...", "descripcion": "...", "precio": 25000}],
-      "entradas": ["Sancocho de pescado", ...],
+      "especiales": [{"nombre": "...", "descripcion": "...", "precio": 25000}],   # "HOY ..."
+      "entradas": ["Sopa de ajiaco", ...],
+      "principios": ["Lentejas", ...],                                        # opcional
       "acompanamientos": ["Arroz", ...],
     }
 """
@@ -29,6 +30,7 @@ def menu_vacio(fecha: date) -> dict:
         "secciones": [],
         "especiales": [],
         "entradas": [],
+        "principios": [],
         "acompanamientos": [],
     }
 
@@ -90,10 +92,18 @@ def resumen_texto(menu: dict) -> str:
     """Vista previa del menú para el chat."""
     lineas = [f"📋 MENÚ · {fecha_larga(menu['fecha'])}", ""]
 
-    if menu["entradas"]:
-        lineas.append("🥣 ENTRADAS")
-        lineas += [f"  • {e}" for e in menu["entradas"]]
+    if menu["especiales"]:
+        lineas.append("⭐ ESPECIALES")
+        for e in menu["especiales"]:
+            desc = f" ({e['descripcion']})" if e.get("descripcion") else ""
+            lineas.append(f"  • HOY {e['nombre']}{desc} — {precio_txt(e['precio'])}")
         lineas.append("")
+
+    for titulo, campo in (("🥣 ENTRADAS", "entradas"), ("🍝 PRINCIPIOS", "principios")):
+        if menu.get(campo):
+            lineas.append(titulo)
+            lineas += [f"  • {e}" for e in menu[campo]]
+            lineas.append("")
 
     for s in menu["secciones"]:
         lineas.append(f"🍽 MENÚ {precio_txt(s['precio'])}")
@@ -103,13 +113,6 @@ def resumen_texto(menu: dict) -> str:
                 lineas.append(f"  • {p['nombre']}{desc}")
         else:
             lineas.append("  (sin almuerzos)")
-        lineas.append("")
-
-    if menu["especiales"]:
-        lineas.append("⭐ ESPECIALES")
-        for e in menu["especiales"]:
-            desc = f" ({e['descripcion']})" if e.get("descripcion") else ""
-            lineas.append(f"  • {e['nombre']}{desc} — {precio_txt(e['precio'])}")
         lineas.append("")
 
     if menu["acompanamientos"]:

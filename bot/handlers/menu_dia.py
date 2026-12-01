@@ -2,7 +2,7 @@
 Asistente para armar el menú del día.
 
 Pasos:  fecha → precios del día → almuerzos de cada precio → especiales
-        → entradas → acompañamientos → resumen → Word + PDF
+        → entradas → principios → acompañamientos → resumen → Word + PDF
 
 Todo se elige con botones (tocar = marcar/desmarcar). El menú en proceso
 vive en context.user_data["wiz"] y se guarda en disco con la persistencia del
@@ -26,7 +26,15 @@ from ui import (BTN_INICIO, Ctx, al_recibir_texto, btn, dejar_de_esperar, en_bot
 log = logging.getLogger(__name__)
 
 PRECIOS_DEFAULT = [13000, 15000, 17000]
-NOMBRES_LISTA = {"ent": ("🥣", "Entradas", "entrada"), "aco": ("🍚", "Acompañamientos", "acompañamiento")}
+# Listas simples del menú: clave -> (emoji, título, campo del menú, texto del botón "nuevo")
+NOMBRES_LISTA = {
+    "ent": ("🥣", "Entradas", "entradas", "➕ Agregar otra"),
+    "pri": ("🍝", "Principios", "principios", "➕ Agregar otro"),
+    "aco": ("🍚", "Acompañamientos", "acompanamientos", "➕ Agregar otro"),
+}
+ORDEN_LISTAS = ["ent", "pri", "aco"]
+# Primer menú (sin historial): acompañamientos de siempre.
+ACOMPANAMIENTOS_DEFAULT = ["Arroz", "Papa", "Maduro", "Ensalada"]
 
 
 # --------------------------------------------------------------------------- #
@@ -57,17 +65,29 @@ def texto_wizard(tipo: str):
     return registrar
 
 
-def _nuevo_wiz(context: Ctx, fecha: date) -> dict:
+def _nuevo_wiz(context: Ctx, fecha: date, base: dict | None = None) -> dict:
+    """
+    Menú nuevo. Si hay 'base' (un menú anterior), se copian sus precios, almuerzos,
+    especiales y acompañamientos; entradas y principios cambian a diario y empiezan vacíos.
+    """
     menu = menu_vacio(fecha)
+    if base:
+        menu["secciones"] = [{"precio": s["precio"], "platos": [dict(p) for p in s["platos"]]}
+                             for s in base.get("secciones", [])]
+        menu["especiales"] = [dict(e) for e in base.get("especiales", [])]
+        menu["acompanamientos"] = list(base.get("acompanamientos", []))
+        wiz = {"menu": menu, "precios_sugeridos": [s["precio"] for s in menu["secciones"]] or PRECIOS_DEFAULT,
+               "esp_sugeridos": True, "visto_resumen": False}
+        context.user_data["wiz"] = wiz
+        return wiz
     anterior = historial.ultimo(antes_de=menu["fecha"])
+    # Entradas y principios cambian casi a diario: empiezan vacíos.
+    # Los acompañamientos casi no cambian: se proponen los del último menú.
     if anterior:
-        menu["entradas"] = list(anterior.get("entradas", []))
         menu["acompanamientos"] = list(anterior.get("acompanamientos", []))
         precios = [s["precio"] for s in anterior.get("secciones", [])]
     else:
-        # Primer menú: se proponen todas las entradas y acompañamientos del catálogo.
-        menu["entradas"] = [e["nombre"] for e in CATALOGOS["ent"].todos()]
-        menu["acompanamientos"] = [a["nombre"] for a in CATALOGOS["aco"].todos()]
+        menu["acompanamientos"] = list(ACOMPANAMIENTOS_DEFAULT)
         precios = []
     wiz = {"menu": menu, "precios_sugeridos": precios or PRECIOS_DEFAULT,
            "esp_sugeridos": False, "visto_resumen": False}
@@ -118,6 +138,19 @@ async def boton_wizard(update: Update, context: Ctx, args: list[str]) -> None:
             await pantalla_fecha(update, context)
             return
         await {"f": elegir_fecha, "x": reenviar, "r": rehacer}[accion](update, context, fecha)
+        return
+    if accion == "b":  # w:b:<fecha>:<fecha base o 0>
+        try:
+            fecha = date.fromisoformat(resto[0])
+            base = historial.obtener(resto[1]) if resto[1] != "0" else None
+        except (IndexError, ValueError):
+            await pantalla_fecha(update, context)
+            return
+        wiz = _nuevo_wiz(context, fecha, base)
+        if base:
+            await pantalla_resumen_base(update, wiz, resto[1])
+        else:
+            await pantalla_precios(update, context, wiz)
         return
     if accion == "cancel":
         context.user_data.pop("wiz", None)
@@ -177,8 +210,7 @@ async def boton_wizard(update: Update, context: Ctx, args: list[str]) -> None:
                 await pantalla_lista(update, wiz, t)
             case "ln" if t:
                 await pedir_texto(update, context, "wiz_item_nombre",
-                                  f"✍️ Nombre de la nueva {NOMBRES_LISTA[t][2]}:"
-                                  if t == "ent" else "✍️ Nombre del nuevo acompañamiento:",
+                                  f"✍️ Escribe el nombre ({NOMBRES_LISTA[t][1].lower()}):",
                                   {"t": t}, volver=f"w:l:{t}")
             case "res":
                 await pantalla_resumen(update, wiz)
@@ -191,7 +223,7 @@ async def boton_wizard(update: Update, context: Ctx, args: list[str]) -> None:
 
 
 def _campo(t: str) -> str:
-    return "entradas" if t == "ent" else "acompanamientos"
+    return NOMBRES_LISTA[t][2]
 
 
 # --------------------------------------------------------------------------- #
@@ -223,8 +255,41 @@ async def elegir_fecha(update: Update, context: Ctx, fecha: date) -> None:
                               [btn("✏️ Corregir ese menú", f"w:r:{fecha.isoformat()}")],
                               [btn("🔙 Volver", "w"), BTN_INICIO]))
         return
-    wiz = _nuevo_wiz(context, fecha)
-    await pantalla_precios(update, context, wiz)
+    # Ofrecer copiar el último menú de entre semana / fin de semana (los "combos" fijos).
+    iso = fecha.isoformat()
+    bases = []
+    for finde in (fecha.weekday() >= 5, fecha.weekday() < 5):  # primero el del mismo tipo de día
+        m = historial.ultimo(antes_de=iso, fin_de_semana=finde)
+        if m and m["fecha"] not in [b["fecha"] for b in bases]:
+            bases.append(m)
+    if not bases:
+        wiz = _nuevo_wiz(context, fecha)
+        await pantalla_precios(update, context, wiz)
+        return
+    filas = []
+    for m in bases:
+        tipo = "fin de semana" if date.fromisoformat(m["fecha"]).weekday() >= 5 else "entre semana"
+        filas.append([btn(f"📋 Copiar el de {fecha_larga(m['fecha']).rsplit(' de ', 1)[0]} ({tipo})",
+                          f"w:b:{iso}:{m['fecha']}")])
+    filas.append([btn("🆕 Empezar desde cero", f"w:b:{iso}:0")])
+    filas.append([btn("🔙 Volver", "w"), BTN_INICIO])
+    await mostrar(update,
+                  f"📝 Menú del {fecha_larga(iso)}\n\n¿Quieres partir de un menú anterior? Se copian precios, "
+                  "almuerzos, especiales y acompañamientos; las entradas y principios los eliges de nuevo.",
+                  teclado(*filas))
+
+
+async def pantalla_resumen_base(update: Update, wiz: dict, fecha_base: str) -> None:
+    """Después de copiar: mostrar lo copiado e ir directo a lo que cambia cada día."""
+    wiz["visto_resumen"] = True
+    texto = (resumen_texto(wiz["menu"]) + f"\n\n📋 Copiado del {fecha_larga(fecha_base)}. "
+             "Ahora elige las entradas y principios de hoy, o corrige lo que cambió.")
+    await mostrar(update, texto, teclado(
+        [btn("🥣 Elegir entradas ➡️", "w:l:ent")],
+        [btn("💲 Precios", "w:p"), btn("🍽 Almuerzos", "w:s:0")],
+        [btn("⭐ Especiales", "w:e"), btn("📋 Resumen", "w:res")],
+        [btn("❌ Cancelar menú", "w:cancel")],
+    ))
 
 
 async def rehacer(update: Update, context: Ctx, fecha: date) -> None:
@@ -485,11 +550,11 @@ async def recibir_esp_desc(update: Update, context: Ctx, wiz: dict, texto: str, 
 
 
 # --------------------------------------------------------------------------- #
-# Pasos 4 y 5: entradas y acompañamientos
+# Pasos 4, 5 y 6: entradas, principios y acompañamientos
 # --------------------------------------------------------------------------- #
 
 async def pantalla_lista(update: Update, wiz: dict, t: str) -> None:
-    emoji, titulo, _ = NOMBRES_LISTA[t]
+    emoji, titulo, _, texto_nuevo = NOMBRES_LISTA[t]
     elegidos = wiz["menu"][_campo(t)]
     texto = f"{emoji} {titulo}\n\nToca para marcar o desmarcar."
     if elegidos:
@@ -505,8 +570,10 @@ async def pantalla_lista(update: Update, wiz: dict, t: str) -> None:
         if normalizar(nombre) not in en_catalogo:
             filas.append([btn("✅ " + nombre, f"w:lq:{t}:{k}")])
 
-    filas.append([btn("➕ Agregar otra" if t == "ent" else "➕ Agregar otro", f"w:ln:{t}")])
-    atras, siguiente = ("w:e", "w:l:aco") if t == "ent" else ("w:l:ent", "w:res")
+    filas.append([btn(texto_nuevo, f"w:ln:{t}")])
+    k = ORDEN_LISTAS.index(t)
+    atras = f"w:l:{ORDEN_LISTAS[k - 1]}" if k > 0 else "w:e"
+    siguiente = f"w:l:{ORDEN_LISTAS[k + 1]}" if k < len(ORDEN_LISTAS) - 1 else "w:res"
     filas += _nav(wiz, atras, siguiente)
     await mostrar(update, texto, teclado(*filas))
 
@@ -536,7 +603,7 @@ async def pantalla_resumen(update: Update, wiz: dict) -> None:
     filas = [
         [btn("💲 Precios", "w:p"), btn("🍽 Almuerzos", "w:s:0")],
         [btn("⭐ Especiales", "w:e"), btn("🥣 Entradas", "w:l:ent")],
-        [btn("🍚 Acompañamientos", "w:l:aco")],
+        [btn("🍝 Principios", "w:l:pri"), btn("🍚 Acompañamientos", "w:l:aco")],
         [btn("✅ Generar Word y PDF", "w:gen")],
         [btn("❌ Cancelar menú", "w:cancel")],
     ]

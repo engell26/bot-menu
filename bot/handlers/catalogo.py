@@ -1,4 +1,4 @@
-"""Gestión del catálogo: almuerzos, especiales, entradas y acompañamientos."""
+"""Gestión del catálogo: almuerzos, especiales, entradas, principios y acompañamientos."""
 
 from dataclasses import dataclass
 
@@ -23,6 +23,7 @@ TIPOS = {
     "alm": Tipo("Almuerzos", "almuerzo", "🍽", con_descripcion=True),
     "esp": Tipo("Especiales", "especial", "⭐", con_descripcion=True, con_precio=True),
     "ent": Tipo("Entradas", "entrada", "🥣"),
+    "pri": Tipo("Principios", "principio", "🍝"),
     "aco": Tipo("Acompañamientos", "acompañamiento", "🍚"),
 }
 

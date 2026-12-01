@@ -20,9 +20,9 @@ pytest                       # pruebas (desde la raíz)
   - **Botones:** `callback_data` tiene la forma `prefijo:arg1:arg2`. Cada prefijo se registra con `@en_boton("prefijo")` en `ui.py`. Prefijos: `inicio`, `w` (asistente), `cat`, `aj`, `his`, `txt`.
   - **Texto:** `pedir_texto()` guarda `user_data["espera"] = {"tipo": ...}` y el texto se despacha a `@al_recibir_texto("tipo")`. Si el manejador lanza `ErrorDatos`, se muestra el mensaje y el bot sigue esperando.
 - El menú en proceso vive en `user_data["wiz"]` y se guarda con `PicklePersistence` (`data/estado_bot.pickle`).
-- **Modelo del menú** (`menu.py`): `secciones` (una por precio del día, cada una con sus platos), `especiales` (cada uno con su precio), `entradas` y `acompanamientos`. Los menús guardan nombres, no IDs.
+- **Modelo del menú** (`menu.py`): `secciones` (una por precio del día, cada una con sus platos), `especiales` (cada uno con su precio, salen arriba como "HOY …"), `entradas`, `principios` y `acompanamientos`. Los menús guardan nombres, no IDs.
 - **Catálogo** (`storage.Catalogo`): los IDs son estables y no se reindexan al borrar. Los nombres se comparan con `normalizar()` (sin tildes ni mayúsculas).
-- **Documentos:** `documentos/word.py` y `documentos/pdf.py`. El PDF sale de convertir el .docx con LibreOffice cuando está disponible; si no, se dibuja con fpdf2. Cualquier cambio de formato hay que hacerlo en los dos.
+- **Documentos:** el texto y su orden salen de `documentos/contenido.py` (`lineas_menu`). Los usan `word.py`, `pdf.py` y la futura imagen, así que los cambios de contenido se hacen ahí. El PDF sale de convertir el .docx con LibreOffice cuando está disponible; si no, se dibuja con fpdf2.
 - **Pruebas:** `tests/conftest.py` trae `Sesion`, que simula tocar botones (`tocar`) y escribir (`escribir`).
 
 ## Reglas de negocio

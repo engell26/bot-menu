@@ -133,41 +133,59 @@ class Catalogo:
         return True
 
 
-# Datos iniciales tomados de los menús reales del restaurante.
+# Datos iniciales tomados de los menús reales del restaurante (nov/dic 2026).
+def _nombres(*nombres: str) -> list[dict]:
+    return [{"nombre": n} for n in nombres]
+
+
 almuerzos = Catalogo("almuerzos.json", [
-    {"nombre": "Gulash de res", "descripcion": ""},
-    {"nombre": "Cerdito a la plancha", "descripcion": ""},
-    {"nombre": "Trucha al ajillo", "descripcion": ""},
-    {"nombre": "Parrillada tres carnes", "descripcion": "res, cerdo y pechuga"},
-    {"nombre": "Sobrebarriga dorada", "descripcion": ""},
-    {"nombre": "Churrasco", "descripcion": ""},
+    {"nombre": n, "descripcion": d} for n, d in [
+        ("Carne asada", ""), ("Carne en bistec", ""),
+        ("Cerdito a la plancha", ""), ("Cerdito en bistec", ""), ("Cerdito BBQ", ""),
+        ("Cerdito en salsa de duraznos", ""), ("Cerdito en salsa de piña y canela", ""),
+        ("Hígado guisado con papa y arveja", ""), ("Hígado encebollado", ""),
+        ("Callo sudado", ""), ("Arroz mixto", ""),
+        ("Pechuga a la plancha", ""), ("Pechuga gratinada", ""),
+        ("Parrillada tres carnes", "res, cerdo y pechuga"),
+        ("Pierna pernil dorada", ""), ("Pierna pernil teriyaki", ""),
+        ("Sobrebarriga dorada", ""), ("Churrasco", ""),
+    ]
 ])
 
 # dias: 0=lunes ... 6=domingo. Se sugieren automáticamente esos días (RN03).
-# precio 0 = el bot lo pregunta al momento de armar el menú.
+# precio = último precio usado; el bot lo confirma cada vez.
 especiales = Catalogo("especiales.json", [
-    {"nombre": "Parrillada Glotón", "descripcion": "", "precio": 0, "dias": [5, 6]},
-    {"nombre": "Bandeja paisa", "descripcion": "", "precio": 0, "dias": [5]},
+    {"nombre": "Parrillada Glotón",
+     "descripcion": "res, cerdo, pechuga, chicharrón, chorizo, papa frita, maduro y guacamole",
+     "precio": 27000, "dias": [5, 6]},
+    {"nombre": "Bandeja paisa", "descripcion": "", "precio": 26000, "dias": [5]},
     {"nombre": "Frijolada", "descripcion": "", "precio": 0, "dias": [5]},
+    {"nombre": "Costillas BBQ", "descripcion": "", "precio": 24000, "dias": []},
+    {"nombre": "Mojarra frita", "descripcion": "", "precio": 23000, "dias": []},
 ])
 
-entradas = Catalogo("entradas.json", [
-    {"nombre": "Sancocho de pescado"},
-    {"nombre": "Spaghetti en salsa napolitana"},
-    {"nombre": "Arroz con leche"},
-])
+entradas = Catalogo("entradas.json", _nombres(
+    "Sopa de ajiaco", "Sopa de patacón", "Sopa de mute", "Sopa de arracacha", "Sopa de sancocho",
+    "Sopa de pasta", "Cuchuco de maíz", "Crema de pollo", "Crema de apio", "Crema de tomate",
+    "Spaghetti bolognesa", "Spaghetti en salsa de maíz", "Macarrones al horno",
+    "Frijoles estofados", "Arroz con leche", "Peto dulce",
+))
 
-acompanamientos = Catalogo("acompanamientos.json", [
-    {"nombre": "Arroz"},
-    {"nombre": "Pimentón"},
-    {"nombre": "Maduro"},
-    {"nombre": "Ensalada"},
-])
+principios = Catalogo("principios.json", _nombres(
+    "Macarrones en salsa bolognesa", "Spaghetti bolognesa", "Spaghetti napolitano",
+    "Garbanzos", "Lentejas", "Ahuyama con arvejas", "Coliflor en salsa de cerveza",
+    "Torta de zanahoria",
+))
+
+acompanamientos = Catalogo("acompanamientos.json", _nombres(
+    "Arroz", "Papa", "Maduro", "Plátano", "Ensalada",
+))
 
 CATALOGOS: dict[str, Catalogo] = {
     "alm": almuerzos,
     "esp": especiales,
     "ent": entradas,
+    "pri": principios,
     "aco": acompanamientos,
 }
 
@@ -180,8 +198,8 @@ AJUSTES_DEFAULT = {
     "nombre": "GLOTÓN D.C.",
     "subtitulo": "RESTAURANTE",
     "desechable": 1500,
-    "pagos": "NEQUI - DAVIPLATA 3144235079",
-    "direccion": "CALLE 70A # 86A-18",
+    "pagos": "NEQUI-DAVIPLATA 3144235079",
+    "direccion": "CALLE 70ª # 86ª - 18",
     "whatsapp": "311 275 67 75",
 }
 
@@ -235,10 +253,15 @@ class Historial:
             return []
         return sorted((p.stem for p in self.dir.glob("*.json")), reverse=True)[:limite]
 
-    def ultimo(self, antes_de: str | None = None) -> dict | None:
+    def ultimo(self, antes_de: str | None = None, fin_de_semana: bool | None = None) -> dict | None:
+        """Último menú antes de una fecha; opcionalmente solo de entre semana o de fin de semana."""
+        from datetime import date
         for fecha in self.fechas(limite=1000):
-            if antes_de is None or fecha < antes_de:
-                return self.obtener(fecha)
+            if antes_de is not None and fecha >= antes_de:
+                continue
+            if fin_de_semana is not None and (date.fromisoformat(fecha).weekday() >= 5) != fin_de_semana:
+                continue
+            return self.obtener(fecha)
         return None
 
 
