@@ -1,59 +1,33 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guía para Claude Code (claude.ai/code) al trabajar en este repositorio.
 
-## Project Overview
+## Proyecto
 
-Bot Menú Glotón D.C. - A Telegram bot for managing restaurant lunch menus. Built with `python-telegram-bot` and JSON file persistence.
+Bot Menú Glotón D.C.: bot de Telegram (python-telegram-bot 22) para armar el menú diario de un restaurante y generar PDF y Word. Los datos se guardan en archivos JSON dentro de `data/`. Todo el código y los textos están en español.
 
-## Commands
+## Comandos
 
 ```bash
-# Activate virtual environment
-source venv/bin/activate
-
-# Install dependencies
 pip install -r requirements.txt
-
-# Run the bot
-cd bot && python bot.py
+cd bot && python main.py     # ejecutar (necesita .env con TOKEN y AUTHORIZED_IDS)
+pytest                       # pruebas (desde la raíz)
 ```
 
-## Architecture
+## Arquitectura
 
-### Data Layer (`bot/menu_logic/`)
+- **No se usa ConversationHandler.** Hay un solo `CallbackQueryHandler` y un solo `MessageHandler` (en `handlers/inicio.py`).
+  - **Botones:** `callback_data` tiene la forma `prefijo:arg1:arg2`. Cada prefijo se registra con `@en_boton("prefijo")` en `ui.py`. Prefijos: `inicio`, `w` (asistente), `cat`, `aj`, `his`, `txt`.
+  - **Texto:** `pedir_texto()` guarda `user_data["espera"] = {"tipo": ...}` y el texto se despacha a `@al_recibir_texto("tipo")`. Si el manejador lanza `ErrorDatos`, se muestra el mensaje y el bot sigue esperando.
+- El menú en proceso vive en `user_data["wiz"]` y se guarda con `PicklePersistence` (`data/estado_bot.pickle`).
+- **Modelo del menú** (`menu.py`): `secciones` (una por precio del día, cada una con sus platos), `especiales` (cada uno con su precio), `entradas` y `acompanamientos`. Los menús guardan nombres, no IDs.
+- **Catálogo** (`storage.Catalogo`): los IDs son estables y no se reindexan al borrar. Los nombres se comparan con `normalizar()` (sin tildes ni mayúsculas).
+- **Documentos:** `documentos/word.py` y `documentos/pdf.py`. El PDF sale de convertir el .docx con LibreOffice cuando está disponible; si no, se dibuja con fpdf2. Cualquier cambio de formato hay que hacerlo en los dos.
+- **Pruebas:** `tests/conftest.py` trae `Sesion`, que simula tocar botones (`tocar`) y escribir (`escribir`).
 
-All data managers inherit from `GestorBase` (`base.py`) which provides:
-- CRUD operations: `create()`, `update()`, `delete()`, `get_all()`, `get_by_id()`
-- Auto-incrementing IDs with reindexing on delete (RN03)
-- JSON persistence in `data/` directory
+## Reglas de negocio
 
-Data managers:
-- `GestorAlmuerzos` - Lunch items with category support
-- `GestorEntradas` - Appetizers/starters
-- `GestorAcompanamientos` - Side dishes
-- `GestorCategorias` - Categories with prices
-
-### Bot Logic (`bot/bot.py`)
-
-Single-file bot using:
-- `ConversationHandler` for multi-step flows (register, update, generate menu)
-- `CallbackQueryHandler` for inline keyboard navigation
-- State machine states defined as constants (e.g., `ESTADO_NOMBRE`, `ESTADO_GEN_ESPECIALES`)
-
-### Data Files (`data/`)
-
-JSON files mirror manager names: `almuerzos.json`, `entradas.json`, `acompanamientos.json`, `categorias.json`
-
-## Business Rules
-
-- RN01: Only one menu per day
-- RN02: No duplicate lunches in catalog
-- RN03: IDs reindex automatically when records are deleted
-
-## Environment
-
-Required `.env` file:
-```
-TOKEN=your_telegram_bot_token
-```
+- RN01: un menú por fecha (corregir reemplaza `data/menus/AAAA-MM-DD.json`).
+- RN02: no hay nombres duplicados en el catálogo.
+- RN03: los especiales tienen `dias` (0=lunes) y se sugieren esos días.
+- RN05: acceso restringido a `AUTHORIZED_IDS`.

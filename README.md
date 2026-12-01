@@ -1,114 +1,83 @@
 # Bot Menú Glotón D.C.
 
-Bot de Telegram para gestionar almuerzos de un restaurante.
+Bot de Telegram para armar el menú del día del restaurante Glotón D.C. y
+entregarlo en **PDF** y **Word (.docx)**, listo para compartir o editar a mano.
 
----
+## Cómo se usa
 
-## Estructura del Proyecto
+`/start` abre el menú principal:
 
-```
-bot-menu/
-├── .env                  # Token del bot y variables de entorno
-├── .gitignore
-├── README.md
-├── requirements.txt
-├── bot.log               # Logs del bot
-├── bot/
-│   ├── bot.py            # Lógica principal del bot
-│   ├── menu_logic/
-│   │   ├── base.py       # Clase base con métodos CRUD
-│   │   ├── categorias.py # Gestor de categorías
-│   │   ├── almuerzos.py  # Gestor de almuerzos
-│   │   ├── entradas.py   # Gestor de entradas
-│   │   └── acompanamientos.py # Gestor de acompañamientos
-│   └── __pycache__/
-└── data/                 # Archivos JSON persistentes
-    ├── almuerzos.json
-    ├── entradas.json
-    ├── acompanamientos.json
-    └── categorias.json
-```
+| Botón | Qué hace |
+|-------|----------|
+| 📝 Armar menú | Asistente paso a paso (ver abajo) |
+| 📚 Catálogo | Agregar, editar o eliminar almuerzos, especiales, entradas y acompañamientos |
+| 🗂 Historial | Ver, reenviar o corregir menús anteriores |
+| ⚙️ Datos del restaurante | Nombre, pagos, dirección, WhatsApp y costo del desechable |
 
----
+Comandos: `/start`, `/menu`, `/cancelar`, `/ayuda`, `/id`.
 
-## Comandos
+### Armar el menú
 
-- `/start` - Inicia el bot y muestra el menú principal
-- `/salida` - Termina la sesión
+1. **Día:** hoy o mañana.
+2. **Precios del día:** propone los del último menú (por ejemplo $13.000 · $15.000 · $17.000) o se escriben otros (`13 15 17 21`). Pueden ser 3, 4 o los que se necesiten.
+3. **Almuerzos de cada precio:** se tocan para marcarlos. También se puede crear un almuerzo nuevo en ese momento.
+4. **Especiales:** cada uno lleva su propio precio. Los especiales del fin de semana se sugieren según el día.
+5. **Entradas y acompañamientos:** vienen marcados los del último menú.
+6. **Resumen:** se puede corregir cualquier parte. Al final se genera y se envía el PDF y el Word.
 
----
-
-## Funcionalidades
-
-### Menú Principal
-
-1. **Gestión** - Administrar el catálogo de productos
-2. **Generar Menú** - Crear el menú del día
-
-### Gestión de Catálogo
-
-| Opción | Descripción |
-|--------|-------------|
-| Almuerzos | CRUD completo (registrar, actualizar, eliminar, ver todos) |
-| Entradas | CRUD completo |
-| Acompañamientos | CRUD completo |
-| Categorías | Editar nombre y precio de las categorías |
-
-### Generar Menú (En desarrollo)
-
-- [x] Parte 1: Especiales del día
-- [ ] Parte 2: Entradas
-- [ ] Parte 3: Almuerzos por categoría
-- [ ] Parte 4: Acompañamientos
-- [ ] Parte 5: Vista previa
-
----
-
-## Reglas de Negocio
-
-| ID   | Regla |
-|------|-------|
-| RN01 | Solo un menú por día |
-| RN02 | No se permiten almuerzos duplicados en el catálogo |
-| RN03 | Los IDs se reindexan al eliminar registros |
-
----
-
-## Tecnologías
-
-| Tecnología | Uso |
-|------------|-----|
-| Python 3 | Lenguaje principal |
-| python-telegram-bot | Comunicación con API de Telegram |
-| python-dotenv | Gestión de variables de entorno |
-| JSON | Persistencia de datos |
-
----
+Solo hay **un menú por día**. Si ya existe, el bot ofrece reenviarlo o corregirlo, y el corregido reemplaza al anterior.
 
 ## Instalación
 
-1. Crear entorno virtual:
-   ```bash
-   python -m venv venv
-   ```
+```bash
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env            # y poner TOKEN y AUTHORIZED_IDS
+cd bot && python main.py
+```
 
-2. Activar entorno virtual:
-   ```bash
-   source venv/bin/activate  # Linux/Mac
-   venv\Scripts\activate     # Windows
-   ```
+Si **LibreOffice** está instalado, el PDF se genera a partir del mismo Word, así que los dos quedan idénticos. Si no, el PDF se dibuja directamente con fpdf2.
 
-3. Instalar dependencias:
-   ```bash   pip install -r requirements.txt
-   ```
+El logo es opcional: basta con poner un archivo `data/logo.png`.
 
-4. Configurar `.env`:
-   ```
-   TOKEN=tu_token_de_telegram
-   ```
+## Pruebas
 
-5. Ejecutar:
-   ```bash
-   cd bot
-   python bot.py
-   ```
+```bash
+pytest
+```
+
+Las pruebas recorren los flujos completos con botones simulados, sin conectarse a Telegram.
+
+## Estructura
+
+```
+bot/
+  main.py            # arranque, registro de handlers, persistencia
+  config.py          # .env, rutas, zona horaria
+  storage.py         # catálogos JSON, ajustes e historial
+  menu.py            # modelo del menú, precios y resumen
+  ui.py              # teclados, enrutador de botones y de texto
+  handlers/
+    inicio.py        # /start, permisos, enrutadores
+    menu_dia.py      # asistente para armar el menú
+    catalogo.py      # CRUD del catálogo
+    ajustes.py       # datos del restaurante e historial
+  documentos/
+    word.py          # generación .docx
+    pdf.py           # generación .pdf
+data/                # catálogos (.json), ajustes, menus/ (historial)
+output/              # archivos generados por fecha (no se sube a git)
+tests/
+```
+
+## Reglas de negocio
+
+| ID | Regla |
+|----|-------|
+| RN01 | Un menú por día (corregirlo lo reemplaza) |
+| RN02 | No hay nombres duplicados en el catálogo (sin importar tildes ni mayúsculas) |
+| RN03 | Los especiales se sugieren automáticamente según el día de la semana |
+| RN04 | Todo se puede corregir en el resumen antes de generar |
+| RN05 | Solo los IDs que estén en `AUTHORIZED_IDS` pueden usar el bot |
+| RN06 | Se entrega en .docx (editable) y en .pdf |
