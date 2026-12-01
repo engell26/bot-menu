@@ -47,15 +47,20 @@ def test_documentos(tmp_path):
         "secciones": [{"precio": 13000, "platos": [{"nombre": "Gulash de res", "descripcion": ""}]},
                       {"precio": 17000, "platos": [{"nombre": "Parrillada tres carnes",
                                                     "descripcion": "res, cerdo y pechuga"}]}],
-        "especiales": [{"nombre": "Bandeja paisa", "descripcion": "", "precio": 25000}],
+        "especiales": [{"nombre": "Bandeja paisa", "descripcion": "", "precio": 25000},
+                       {"nombre": "Mojarra frita", "descripcion": "", "precio": 23000}],
         "entradas": ["Sancocho de pescado"],
         "principios": ["Lentejas"],
         "acompanamientos": ["Arroz", "Maduro", "Ensalada"],
     }
     docx = generar_docx(menu, AJUSTES_DEFAULT, tmp_path / "m.docx")
-    texto = "\n".join(p.text for p in Document(docx).paragraphs)
-    esperado = ["GLOTÓN D.C.", "RESTAURANTE", "HOY BANDEJA PAISA", "$25.000", "MENÚ",
-                "ENTRADAS", "- SANCOCHO DE PESCADO", "PRINCIPIOS", "- LENTEJAS",
+    tabla = Document(docx).tables[0]
+    izquierda, derecha = (c.text for c in tabla.rows[0].cells)
+    assert izquierda == derecha  # dos copias iguales lado a lado
+    texto = izquierda
+    esperado = ["GLOTÓN D.C.", "RESTAURANTE", "HOY BANDEJA PAISA", "$25.000", "MOJARRA FRITA $23.000",
+                "MENÚ",
+                "ENTRADAS", "- SANCOCHO DE PESCADO", "PRINCIPIOS", "LENTEJAS",
                 "MENÚ $13.000", "GULASH DE RES", "MENÚ $17.000", "PARRILLADA TRES CARNES",
                 "(res, cerdo y pechuga)", "ACOMPAÑAMIENTOS", "ARROZ, MADURO Y ENSALADA.",
                 "PARA LLEVAR O DOMICILIO $1.500 ADICIONAL", "PAGOS NEQUI-DAVIPLATA 3144235079",

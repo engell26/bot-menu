@@ -15,7 +15,7 @@ from fpdf import FPDF
 
 from config import LOGO_PATH
 
-from .contenido import FORMATO, lineas_menu
+from .contenido import FORMATO, INTERLINEADO, escala_para_caber, lineas_menu
 
 log = logging.getLogger(__name__)
 
@@ -46,23 +46,36 @@ def convertir_con_libreoffice(docx: Path, destino: Path) -> bool:
 
 
 def dibujar_pdf(menu: dict, ajustes: dict, destino: Path) -> Path:
-    pdf = FPDF(format="Letter")
-    pdf.set_margins(20, 15, 20)
-    pdf.set_auto_page_break(True, 15)
+    """
+    Respaldo sin LibreOffice: mismo contenido y misma hoja (dos copias lado a
+    lado), con las fuentes básicas del PDF (Times para Castellar, Helvetica para el resto).
+    """
+    pdf = FPDF(format="Letter", unit="pt")
+    pdf.set_auto_page_break(False)
     pdf.add_page()
-    pdf.set_text_color(0, 0, 0)
-
+    margen = 28.35  # 1 cm
+    ancho_col = (pdf.w - 2 * margen) / 2
     lineas = lineas_menu(menu, ajustes)
-    if LOGO_PATH.exists():
-        pdf.image(str(LOGO_PATH), x=(pdf.w - 50) / 2, w=50)
-        lineas = [ln for ln in lineas if ln.estilo not in ("titulo", "subtitulo")]
+    escala = escala_para_caber(lineas, ancho_col - 12, pdf.h - 2 * margen - 30)
 
-    for ln in lineas:
-        tam, negrita, cursiva, antes = FORMATO[ln.estilo]
-        if antes:
-            pdf.ln(antes * 0.35)  # pt -> mm
-        pdf.set_font("Helvetica", ("B" if negrita else "") + ("I" if cursiva else ""), tam)
-        pdf.multi_cell(0, tam * 0.45, ln.texto, align="C", new_x="LMARGIN", new_y="NEXT")
+    for col in range(2):
+        x0 = margen + col * ancho_col
+        pdf.set_left_margin(x0 + 4)
+        pdf.set_right_margin(pdf.w - x0 - ancho_col + 4)
+        pdf.set_xy(x0 + 4, margen)
+        for ln in lineas:
+            f = FORMATO[ln.estilo]
+            tam = f.tam * escala
+            pdf.ln(f.antes * escala)
+            if ln.estilo == "titulo" and LOGO_PATH.exists():
+                alto = 36 * escala
+                pdf.image(str(LOGO_PATH), x=x0 + ancho_col / 2 - alto * 0.47, h=alto)
+            familia = "Times" if f.fuente == "Castellar" else "Helvetica"
+            estilo = ("B" if f.negrita or familia == "Times" else "") + ("I" if f.cursiva else "") \
+                + ("U" if f.subrayado else "")
+            pdf.set_font(familia, estilo, tam)
+            pdf.set_text_color(*f.color)
+            pdf.multi_cell(0, tam * INTERLINEADO * 1.05, ln.texto, align="C", new_x="LMARGIN", new_y="NEXT")
 
     destino.parent.mkdir(parents=True, exist_ok=True)
     pdf.output(str(destino))

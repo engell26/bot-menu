@@ -12,7 +12,9 @@ load_dotenv(RAIZ / ".env")
 
 DATA_DIR = Path(os.getenv("DATA_DIR", RAIZ / "data"))
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", RAIZ / "output"))
-LOGO_PATH = DATA_DIR / "logo.png"
+# Logo: si existe data/logo.png se usa ese; si no, el que viene con el bot.
+_LOGO_PROPIO = DATA_DIR / "logo.png"
+LOGO_PATH = _LOGO_PROPIO if _LOGO_PROPIO.exists() else RAIZ / "bot" / "documentos" / "recursos" / "logo.png"
 
 TOKEN = os.getenv("TOKEN", "")
 ZONA_HORARIA = ZoneInfo(os.getenv("TIMEZONE", "America/Bogota"))

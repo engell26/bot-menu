@@ -42,13 +42,16 @@ cd bot && python main.py
 
 ```bash
 sudo apt install libreoffice-writer    # para que el PDF salga igual al Word
+./deploy/instalar_fuentes.sh           # Castellar / Bradley Hand / Calibri (o alternativas libres)
 ./deploy/instalar_servicio.sh          # arranca solo al prender el PC y se reinicia si se cae
 journalctl --user -u bot-menu -f       # ver logs
 ```
 
 Si **LibreOffice** está instalado, el PDF se genera a partir del mismo Word, así que los dos quedan idénticos. Si no, el PDF se dibuja directamente con fpdf2.
 
-El logo es opcional: basta con poner un archivo `data/logo.png`.
+El Word replica los modelos del restaurante: hoja carta con el mismo menú dos veces, lado a lado, para imprimir y cortar. Las letras se agrandan o se achican solas según cuánto texto haya. El logo viene incluido; para cambiarlo, pon otro en `data/logo.png`.
+
+Para que el PDF use exactamente las fuentes del Word, copia `CASTELAR.TTF`, `BRADHITC.TTF`, `calibri.ttf` y `calibrib.ttf` desde un PC con Windows (`C:\Windows\Fonts`) a la carpeta `fuentes/` y corre `./deploy/instalar_fuentes.sh`.
 
 ## Pruebas
 
