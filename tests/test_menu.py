@@ -68,3 +68,18 @@ def test_documentos(tmp_path):
     assert texto.split("\n") == esperado
     pdf = dibujar_pdf(menu, AJUSTES_DEFAULT, tmp_path / "m.pdf")
     assert pdf.read_bytes().startswith(b"%PDF")
+
+
+def test_imagen_cabe_con_menu_largo(tmp_path):
+    from PIL import Image
+    from documentos.imagen import H, W, generar_imagen
+    from storage import AJUSTES_DEFAULT
+    platos = [{"nombre": f"Plato número {i} con nombre bastante largo", "descripcion": "con algo"}
+              for i in range(6)]
+    menu = {"fecha": "2026-12-05", "especiales": [{"nombre": "Parrillada Glotón", "descripcion": "x " * 30,
+                                                   "precio": 27000}],
+            "entradas": ["Sopa"] * 4, "principios": ["Lentejas"] * 3,
+            "secciones": [{"precio": p, "platos": platos} for p in (14000, 17000, 20000, 25000)],
+            "acompanamientos": ["Arroz", "Papa"]}
+    ruta = generar_imagen(menu, AJUSTES_DEFAULT, tmp_path / "m.jpg")
+    assert Image.open(ruta).size == (W, H)

@@ -12,7 +12,8 @@ entregarlo en **PDF** y **Word (.docx)**, listo para compartir o editar a mano.
 | 📝 Armar menú | Asistente paso a paso (ver abajo) |
 | 📚 Catálogo | Agregar, editar o eliminar almuerzos, especiales, entradas, principios y acompañamientos |
 | 🗂 Historial | Ver, reenviar o corregir menús anteriores |
-| ⚙️ Datos del restaurante | Nombre, pagos, dirección, WhatsApp y costo del desechable |
+| 🖼 Fondos de la imagen | Subir o borrar los fondos para la imagen del menú |
+| ⚙️ Datos | Nombre, pagos, dirección, WhatsApp y costo del desechable |
 
 Comandos: `/start`, `/menu`, `/cancelar`, `/ayuda`, `/id`.
 
@@ -24,7 +25,13 @@ Comandos: `/start`, `/menu`, `/cancelar`, `/ayuda`, `/id`.
 4. **Especiales ("HOY …"):** cada uno lleva su propio precio y salen arriba del menú. Los del fin de semana se sugieren según el día.
 5. **Entradas y principios:** se eligen cada día (los principios son opcionales).
 6. **Acompañamientos:** vienen marcados los del último menú.
-7. **Resumen:** se puede corregir cualquier parte. Al final se genera y se envía el PDF y el Word.
+7. **Resumen:** se puede corregir cualquier parte. Al final el bot manda la **imagen**, el **PDF** y el **Word**. Si la imagen no gusta, el botón 🔄 la rehace con otro fondo.
+
+### Imagen del menú
+
+El bot toma uno de los fondos de `data/fondos/` al azar, sin repetir el anterior, y le pone encima un pergamino con el menú. La IA solo se usa para hacer los fondos; **el texto lo escribe el bot**, así que precios, Nequi y dirección nunca salen con errores.
+
+Los fondos se suben desde Telegram: en 🖼 Fondos de la imagen se le mandan las imágenes al bot, mejor como archivo. Conviene que sean verticales (2:3, por ejemplo 1024×1536), con la decoración en los bordes y el centro despejado.
 
 Solo hay **un menú por día**. Si ya existe, el bot ofrece reenviarlo o corregirlo, y el corregido reemplaza al anterior.
 

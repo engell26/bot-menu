@@ -29,6 +29,9 @@ class FakeChat:
     async def send_document(self, f, filename=None):
         self.documentos.append(filename)
 
+    async def send_photo(self, f, caption=None):
+        self.documentos.append(Path(f.name).name)
+
 
 class FakeQuery:
     def __init__(self, chat, data):
@@ -66,6 +69,25 @@ class Sesion:
         asyncio.run(enrutar_texto(self._update(texto=texto), self.context))
         return self
 
+    def enviar_imagen(self, datos: bytes, como_archivo: bool = True):
+        """Simula mandarle una imagen al bot (como archivo o como foto)."""
+        from handlers.fondos import recibir_imagen
+
+        class Archivo:
+            async def download_as_bytearray(self_):
+                return bytearray(datos)
+
+        class Adjunto:
+            async def get_file(self_):
+                return Archivo()
+
+        msg = SimpleNamespace(document=Adjunto() if como_archivo else None,
+                              photo=[Adjunto()], text=None)
+        upd = self._update()
+        upd.message = msg
+        asyncio.run(recibir_imagen(upd, self.context))
+        return self
+
     @property
     def ultimo(self) -> str:
         return self.chat.mensajes[-1][0]
@@ -98,5 +120,6 @@ def datos_limpios():
 def sesion():
     import handlers.ajustes  # noqa: F401  registra botones
     import handlers.catalogo  # noqa: F401
+    import handlers.fondos  # noqa: F401
     import handlers.menu_dia  # noqa: F401
     return Sesion()

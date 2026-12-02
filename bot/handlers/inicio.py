@@ -44,7 +44,7 @@ def teclado_inicio():
     return teclado(
         [btn("📝 Armar menú", "w")],
         [btn("📚 Catálogo", "cat"), btn("🗂 Historial", "his")],
-        [btn("⚙️ Datos del restaurante", "aj")],
+        [btn("🖼 Fondos de la imagen", "fon"), btn("⚙️ Datos", "aj")],
     )
 
 

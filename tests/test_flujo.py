@@ -57,6 +57,8 @@ def test_armar_menu_completo(sesion):
     s.tocar("w:gen")
     assert any(d.endswith(".pdf") for d in s.chat.documentos)
     assert any(d.endswith(".docx") for d in s.chat.documentos)
+    assert s.chat.documentos[0].endswith(".jpg")  # la imagen va primero
+    assert "Otra imagen" in str(s.botones)
     guardado = historial.obtener(hoy().isoformat())
     assert [sec["precio"] for sec in guardado["secciones"]] == [13000, 15000, 17000]
     assert "wiz" not in s.context.user_data
@@ -151,3 +153,44 @@ def test_copiar_menu_anterior(sesion):
     s.tocar(s.boton("Elegir entradas"))
     assert "Entradas" in s.ultimo
     assert date.fromisoformat(menu["fecha"]) == h
+
+
+def test_subir_fondos_y_otra_imagen(sesion):
+    import io
+    from PIL import Image
+    from documentos.imagen import listar_fondos
+
+    def imagen(ancho, alto, color):
+        b = io.BytesIO()
+        Image.new("RGB", (ancho, alto), color).save(b, "PNG")
+        return b.getvalue()
+
+    s = sesion.tocar("fon")
+    assert "Fondos de la imagen (0)" in s.ultimo
+    s.enviar_imagen(imagen(1024, 1536, "green"))
+    s.enviar_imagen(imagen(1024, 1536, "blue"), como_archivo=False)
+    assert "Fondos de la imagen (2)" in s.ultimo and "comprimida" in s.ultimo
+    s.enviar_imagen(imagen(200, 300, "red"))
+    assert "muy pequeña" in s.ultimo
+    s.enviar_imagen(b"no soy una imagen")
+    assert "no parece una imagen" in s.ultimo
+    assert len(listar_fondos()) == 2
+
+    # Fuera de la pantalla de fondos, una imagen no se guarda
+    s.tocar("inicio").enviar_imagen(imagen(1024, 1536, "white"))
+    assert "entra primero" in s.ultimo and len(listar_fondos()) == 2
+
+    # Eliminar
+    nombre = listar_fondos()[0].name
+    s.tocar(f"fon:v:{nombre}").tocar(f"fon:D:{nombre}")
+    assert len(listar_fondos()) == 1
+    s.tocar("fon:D:../../config.py")  # no se sale de la carpeta
+    assert len(listar_fondos()) == 1
+
+    # Otra imagen de un menú guardado
+    from storage import historial
+    historial.guardar({"fecha": "2026-12-01", "secciones": [{"precio": 14000, "platos": [
+        {"nombre": "Carne asada", "descripcion": ""}]}], "especiales": [], "entradas": [],
+        "principios": [], "acompanamientos": ["Arroz"]})
+    s.tocar("w:img:2026-12-01")
+    assert s.chat.documentos[-1] == "menu 2026-12-01.jpg"

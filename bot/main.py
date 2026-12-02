@@ -14,6 +14,7 @@ from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, Mes
 from config import DATA_DIR, RAIZ, TOKEN, USUARIOS_AUTORIZADOS
 # Importar los módulos registra sus botones y entradas de texto.
 from handlers import ajustes, catalogo, menu_dia  # noqa: F401
+from handlers.fondos import recibir_imagen
 from handlers.inicio import (cmd_ayuda, cmd_cancelar, cmd_id, cmd_menu, cmd_start, enrutar_boton,
                              enrutar_texto, manejar_error, verificar_acceso)
 
@@ -52,6 +53,7 @@ def construir_app(token: str) -> Application:
     app.add_handler(CommandHandler(["ayuda", "help"], cmd_ayuda))
     app.add_handler(CallbackQueryHandler(enrutar_boton))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, enrutar_texto))
+    app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, recibir_imagen))
     app.add_error_handler(manejar_error)
     return app
 

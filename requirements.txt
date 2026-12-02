@@ -2,5 +2,6 @@ python-telegram-bot==22.6
 python-docx==1.2.0
 python-dotenv==1.2.1
 fpdf2==2.9.0
+Pillow>=11
 tzdata>=2025.2
 pytest>=8

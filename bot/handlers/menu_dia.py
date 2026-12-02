@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from telegram import Update
 
 from config import hoy
-from documentos import generar_archivos, rutas_menu
+from documentos import generar_archivos, regenerar_imagen, rutas_menu
 from menu import (DIAS, fecha_larga, menu_tiene_platos, menu_vacio, parse_lista_precios,
                   parse_precio, precio_txt, resumen_texto)
 from storage import CATALOGOS, ErrorDatos, ajustes, historial, limpiar, normalizar
@@ -151,6 +151,9 @@ async def boton_wizard(update: Update, context: Ctx, args: list[str]) -> None:
             await pantalla_resumen_base(update, wiz, resto[1])
         else:
             await pantalla_precios(update, context, wiz)
+        return
+    if accion == "img":  # w:img:<fecha> -> otra imagen con otro fondo
+        await otra_imagen(update, resto[0] if resto else "")
         return
     if accion == "cancel":
         context.user_data.pop("wiz", None)
@@ -306,7 +309,7 @@ async def rehacer(update: Update, context: Ctx, fecha: date) -> None:
 
 async def reenviar(update: Update, context: Ctx, fecha: date) -> None:
     await enviar_archivos(update, fecha.isoformat())
-    await mostrar(update, "📤 Listo, ahí están los archivos.", teclado([BTN_INICIO]), nuevo=True)
+    await mostrar(update, "📤 Listo, ahí están los archivos.", teclado_despues(fecha.isoformat()), nuevo=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -604,7 +607,7 @@ async def pantalla_resumen(update: Update, wiz: dict) -> None:
         [btn("💲 Precios", "w:p"), btn("🍽 Almuerzos", "w:s:0")],
         [btn("⭐ Especiales", "w:e"), btn("🥣 Entradas", "w:l:ent")],
         [btn("🍝 Principios", "w:l:pri"), btn("🍚 Acompañamientos", "w:l:aco")],
-        [btn("✅ Generar Word y PDF", "w:gen")],
+        [btn("✅ Generar menú (imagen, PDF y Word)", "w:gen")],
         [btn("❌ Cancelar menú", "w:cancel")],
     ]
     await mostrar(update, texto, teclado(*filas))
@@ -629,19 +632,42 @@ async def generar(update: Update, context: Ctx, wiz: dict) -> None:
     context.user_data.pop("wiz", None)
     await enviar_archivos(update, menu["fecha"])
     await mostrar(update, f"✅ Menú del {fecha_larga(menu['fecha'])} listo.",
-                  teclado([BTN_INICIO]), nuevo=True)
+                  teclado_despues(menu["fecha"]), nuevo=True)
+
+
+def teclado_despues(fecha: str):
+    return teclado([btn("🔄 Otra imagen (otro fondo)", f"w:img:{fecha}")], [BTN_INICIO])
 
 
 async def enviar_archivos(update: Update, fecha: str) -> None:
-    docx, pdf = rutas_menu(fecha)
+    docx, pdf, jpg = rutas_menu(fecha)
     if not docx.exists():
         menu = historial.obtener(fecha)
         if menu is None:
             await mostrar(update, "No encontré ese menú.", teclado([BTN_INICIO]), nuevo=True)
             return
-        docx, pdf = await asyncio.to_thread(generar_archivos, menu, ajustes.todos())
+        docx, pdf, jpg = await asyncio.to_thread(generar_archivos, menu, ajustes.todos())
     chat = update.effective_chat
+    if jpg.exists():
+        with open(jpg, "rb") as f:
+            await chat.send_photo(f, caption=f"Menú · {fecha_larga(fecha)}")
     for ruta in (pdf, docx):
         if ruta.exists():
             with open(ruta, "rb") as f:
                 await chat.send_document(f, filename=ruta.name)
+
+
+async def otra_imagen(update: Update, fecha: str) -> None:
+    menu = historial.obtener(fecha) if fecha else None
+    if menu is None:
+        await mostrar(update, "No encontré ese menú.", teclado([BTN_INICIO]), nuevo=True)
+        return
+    try:
+        jpg = await asyncio.to_thread(regenerar_imagen, menu, ajustes.todos())
+    except Exception:
+        log.exception("Error generando otra imagen")
+        await mostrar(update, "😕 No se pudo generar la imagen.", teclado([BTN_INICIO]), nuevo=True)
+        return
+    with open(jpg, "rb") as f:
+        await update.effective_chat.send_photo(f, caption=f"Menú · {fecha_larga(fecha)}")
+    await mostrar(update, "¿Te gusta esta?", teclado_despues(fecha), nuevo=True)
