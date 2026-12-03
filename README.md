@@ -37,6 +37,8 @@ Solo hay **un menú por día**. Si ya existe, el bot ofrece reenviarlo o corregi
 
 ## Instalación
 
+Guía completa paso a paso para el PC del restaurante: [INSTALACION.md](INSTALACION.md).
+
 ```bash
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
